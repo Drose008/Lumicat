@@ -1,0 +1,79 @@
+import json
+import os
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from google import genai
+from google.genai import types
+from pydantic import BaseModel
+
+load_dotenv()
+
+api_key = os.getenv("GEMINI_API_KEY")
+if not api_key:
+    raise RuntimeError("GEMINI_API_KEY is missing in backend/.env")
+
+client = genai.Client(api_key=api_key)
+MODEL_ID = "gemini-3.5-flash-lite"
+
+app = FastAPI(title="Lumicat AI Backend")
+
+# Allow requests from Chrome/Firefox extension sidepanels
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["POST", "GET"],
+    allow_headers=["*"],
+)
+
+MODE_PROMPTS = {
+    1: "Rewrite each paragraph in plain, everyday English. Replace complex jargon with simple words while keeping the exact meaning.",
+    2: "Summarize each paragraph into 1 to 3 short, clear bullet points. Do not include bullet symbols like '-' or '*' at the start of sentences; separate points with periods.",
+    3: "Explain each paragraph as if explaining to a 5-year-old using simple, concrete words and short sentences.",
+}
+
+
+class SimplifyRequest(BaseModel):
+    mode: int
+    paras: list[str]
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/simplify")
+def simplify_text(req: SimplifyRequest):
+    if req.mode not in MODE_PROMPTS:
+        raise HTTPException(status_code=400, detail="Invalid mode (must be 1, 2, or 3)")
+    if not req.paras:
+        return {"paras": []}
+
+    prompt = (
+        f"{MODE_PROMPTS[req.mode]}\n\n"
+        f"Return ONLY a JSON array of strings with the exact same length ({len(req.paras)}) "
+        f"as the input array, one rewritten string per input paragraph.\n\n"
+        f"Input:\n{json.dumps(req.paras)}"
+    )
+
+    try:
+        response = client.models.generate_content(
+            model=MODEL_ID,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.3,
+            ),
+        )
+        parsed = json.loads(response.text)
+        if not isinstance(parsed, list):
+            raise ValueError("Model did not return a JSON list")
+
+        normalized = [
+            str(parsed[i]) if i < len(parsed) else orig
+            for i, orig in enumerate(req.paras)
+        ]
+        return {"paras": normalized}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
