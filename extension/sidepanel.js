@@ -1,4 +1,3 @@
-
 let SAMPLE = "";
 let PARAS = [];
 const FONTS_URL = "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;700&family=Nunito:wght@400;700&family=Open+Sans:wght@400;700&family=Literata:wght@400;700&family=Merriweather:wght@400;700&family=Lora:wght@400;700&family=Source+Serif+4:wght@400;700&family=JetBrains+Mono:wght@400;700&family=IBM+Plex+Mono:wght@400;700&family=Fira+Code:wght@400;700&family=Andika:wght@400;700&family=Comic+Neue:wght@400;700&display=swap";
@@ -48,16 +47,14 @@ const DEFAULTS = {
   lh: 1.7,
   ws: 0.05,
   theme: "light",
-  useTheme: false, // false = the web page keeps its own colours; true = Lumicat recolours it
+  useTheme: false,
 };
-const CUSTOM_SEED = { bg: "#FFF8E7", text: "#222222", accent: "#C2410C" }; // starting colours of a new theme
-const THEME_MAX = 20; // how many themes a reader can save
-const NAME_MAX = 30; // longest theme name
+const CUSTOM_SEED = { bg: "#FFF8E7", text: "#222222", accent: "#C2410C" };
+const THEME_MAX = 20;
+const NAME_MAX = 30;
+const BACKEND_URL = "https://lumicat.onrender.com/health";
 
-/* ---------- what is remembered between sessions ----------
-   ONLY the reader's name and their theme settings. Everything else (font, sizes, toggles, speed, voice...)
-   starts from its default each time. Kept in the extension's own storage, which is the same on every site
-   (a page's localStorage is not: it can differ per site, so a name saved on one site would be missing on the next). */
+/* ---------- what is remembered between sessions ---------- */
 const STORE_KEY = "lumicat-v2";
 const PERSISTED = ["name", "theme", "useTheme", "custom", "savedThemes"];
 const extStore = (() => {
@@ -82,7 +79,6 @@ function cleanSaved(list) {
   }
   return out.slice(0, THEME_MAX);
 }
-/** Keeps only the allowed keys, each checked, so stale or odd stored data can never reach the UI. */
 function cleanStored(raw) {
   const o = {};
   if (!raw || typeof raw !== "object") return o;
@@ -106,7 +102,6 @@ async function loadSaved() {
     } catch {}
   }
   if (ok && !raw && legacy) {
-    // first run after the upgrade: carry the name and theme over from the old per-site storage
     raw = legacy;
     try {
       await extStore.set({ [STORE_KEY]: cleanStored(legacy) });
@@ -116,7 +111,7 @@ async function loadSaved() {
   }
   if (ok) {
     try {
-      localStorage.removeItem(STORE_KEY); // the old copy also held settings that are no longer remembered
+      localStorage.removeItem(STORE_KEY);
     } catch {}
   }
   return cleanStored(extStore ? raw : legacy);
@@ -128,7 +123,7 @@ function writeStored(data) {
     } catch {}
   } else {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(data)); // plain-page fallback (no extension storage)
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
     } catch {}
   }
 }
@@ -175,7 +170,6 @@ function splitS(t) {
   return out.filter(Boolean);
 }
 
-/* PLACEHOLDER: the 3 modes do not change the text yet. AI (Gemini) will plug in here later. */
 const STOP = new Set(("which their there these those where while about would could should because between through that this with from have been were they them what when also into than then other some such more most only over each many much just like will your being does done make made very").split(" "));
 function simplify(mode, text = SAMPLE) {
   return { sentences: splitS(text), bullets: false };
@@ -184,6 +178,27 @@ function simplify(mode, text = SAMPLE) {
 function simplifyAll(mode) {
   const groups = PARAS.map((p) => simplify(mode, p).sentences);
   return { sentences: groups.flat(), groups, bullets: false };
+}
+
+async function simplifyWithBackend(mode, paras) {
+  const res = await fetch(`${BACKEND_URL}/simplify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode, paras }),
+  });
+
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody?.detail || `Backend error (${res.status})`);
+  }
+
+  const data = await res.json();
+  const groups = data.paras.map((p) => splitS(p));
+  return {
+    sentences: groups.flat(),
+    groups,
+    bullets: mode === 2,
+  };
 }
 
 function syllables(w) {
@@ -247,6 +262,8 @@ function mountLumicat(host, saved = {}) {
   const state = {
     view: "dashboard",
     name: "Carly",
+    aiStatus: "",
+    aiUsed: false,
     bionic: false,
     mode: 1,
     loading: false,
@@ -256,10 +273,10 @@ function mountLumicat(host, saved = {}) {
     active: -1,
     custom: { ...CUSTOM_SEED },
     savedThemes: [],
-    editId: null, // id of the saved theme being edited (null = making a new one)
+    editId: null,
     draftName: "",
-    themeMsg: null, // { t: "ok" | "err", s } shown under the theme buttons
-    confirmDel: null, // id of the saved theme waiting for "Delete?" confirmation
+    themeMsg: null,
+    confirmDel: null,
     layout: "stacked",
     voice: "",
     eye: false,
@@ -271,7 +288,6 @@ function mountLumicat(host, saved = {}) {
     ...DEFAULTS,
     ...saved,
   };
-  // a saved theme that no longer exists (or an unknown id) falls back to the default theme
   if (state.theme !== "custom" && !THEMES.some((x) => x.id === state.theme) && !state.savedThemes.some((x) => x.id === state.theme)) state.theme = DEFAULTS.theme;
   state.loading = false;
   state.scanned = false;
@@ -316,7 +332,6 @@ function mountLumicat(host, saved = {}) {
 
   /* theme + typography */
   const pick = () => (state.theme === "custom" ? state.custom : THEMES.find((x) => x.id === state.theme) || state.savedThemes.find((x) => x.id === state.theme) || THEMES[0]);
-  // with "Default theme" the panel itself uses the plain default look and the page is left alone
   const panelTheme = () => (state.useTheme ? pick() : THEMES.find((x) => x.id === DEFAULTS.theme));
   function applyTheme() {
     const t = panelTheme();
@@ -413,6 +428,7 @@ function mountLumicat(host, saved = {}) {
     const after = grade(state.res.sentences);
     const acc = accuracy(SAMPLE, state.res.sentences.join(" "));
     const dim = state.loading ? " pulse" : "";
+    const aiNotice = state.aiStatus ? `<p class="note" role="status">${esc(state.aiStatus)}</p>` : "";
     return `
       <div><h1 class="title">Choose how much to simplify</h1><p class="sub" style="margin-top:8px">Pick a mode. The result appears right on the web page.</p></div>
       <div class="col" role="radiogroup" aria-label="Simplify mode" style="gap:14px">
@@ -420,13 +436,14 @@ function mountLumicat(host, saved = {}) {
           ([n, t, d]) => `<button class="mode" role="radio" aria-checked="${state.mode === n}" data-mode="${n}"><span class="label">Mode ${n}</span><span class="h3">${t}</span><span class="sub">${d}</span></button>`
         ).join("")}
       </div>
+      ${aiNotice}
       ${pageStatus()}
       <button class="link" data-original>Show original page</button>
       <section class="card${dim}">
         <div class="label">AI accuracy score</div>
         <div class="score">${acc}%</div>
         <div class="bar" role="progressbar" aria-valuenow="${acc}" aria-valuemin="0" aria-valuemax="100"><div style="width:${acc}%"></div></div>
-        <p class="note">Share of key ideas from the original that still appear. Demo estimate until Gemini is connected.</p>
+        <p class="note">${state.aiUsed ? "Share of key ideas from the original preserved by Gemini." : "Share of key ideas from the original that still appear."}</p>
       </section>
       <section class="card${dim}">
         <div class="label">Flesch-Kincaid grade level</div>
@@ -474,11 +491,6 @@ function mountLumicat(host, saved = {}) {
           <button class="segbtn" data-tmode="default" aria-pressed="${!state.useTheme}">Default theme</button>
           <button class="segbtn" data-tmode="custom" aria-pressed="${state.useTheme}">Custom theme</button>
         </div>
-        ${
-          state.useTheme
-            ? `<button class="pill wide" data-theme-act="reset">Reset to Original</button>`
-            : `<button class="pill wide" data-theme-act="new">New Theme</button>`
-        }
         ${msg}
         ${
           state.useTheme
@@ -515,7 +527,7 @@ function mountLumicat(host, saved = {}) {
         ${slider("lh", "Line spacing", 1.2, 2.4, 0.1, Number(state.lh).toFixed(1))}
         ${slider("ws", "Word spacing", 0, 0.6, 0.05, Number(state.ws).toFixed(2) + "em")}
       </section>
-      <button class="pill wide" data-reset>Reset to default</button>`;
+      <button class="pill wide" data-reset>${state.useTheme ? "Reset to default" : "New Theme"}</button>`;
   }
   const slider = (k, label, min, max, step, shown) =>
     `<div class="slider"><div class="row"><label class="h3" for="r-${k}">${label}</label><span data-val="${k}">${shown}</span></div><input id="r-${k}" type="range" data-range="${k}" min="${min}" max="${max}" step="${step}" value="${state[k]}" /></div>`;
@@ -596,15 +608,11 @@ function mountLumicat(host, saved = {}) {
       if (on && follow) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
   }
-  /* Where we are inside the sentence being read, so a speed change can carry on from the same word
-     instead of going back to the start. Browsers cannot change the rate of speech that is already playing,
-     so we stop and speak the rest of the sentence at the new rate. */
   let cur = null;
   function whereNow() {
     const c = cur;
     if (!c) return 0;
-    if (c.hasB) return c.pos; // the voice reports word positions
-    // some voices (e.g. Chrome's online ones) never report them: estimate from the time spent speaking (~15 characters/second at 1x)
+    if (c.hasB) return c.pos;
     const ms = c.acc + (c.t0 ? performance.now() - c.t0 : 0);
     const p = Math.min(c.from + Math.floor((ms / 1000) * 15 * c.rate), c.full.length - 1);
     const sp = c.full.lastIndexOf(" ", p);
@@ -648,7 +656,6 @@ function mountLumicat(host, saved = {}) {
     if (state.tts === "idle") setActive(i, true);
     else speak(i);
   }
-
 
   /* page bridge */
   const inFrame = window.parent !== window;
@@ -698,12 +705,14 @@ function mountLumicat(host, saved = {}) {
   function pushStyle() {
     sendCompare(false);
     if (!state.pageStyle) return ask({ type: "style", off: true });
-    const t = state.useTheme ? pick() : null; // null: do not touch the page's own colours
+    const t = state.useTheme ? pick() : null;
     ask({ type: "style", fontsUrl: FONTS_URL, font: FONT_STACK[state.font] || FONT_STACK[DEFAULTS.font], size: state.size, lh: state.lh, ws: state.ws, ...(t ? { bg: t.bg, text: t.text, accent: t.accent } : {}) });
   }
   function setSource(d) {
     stopTts();
     state.scanned = true;
+    state.aiUsed = false;
+    state.aiStatus = "";
     SAMPLE = d.text || "";
     PARAS = d.paras || [];
     orig = { sentences: PARAS.flatMap(splitS), bullets: false };
@@ -718,20 +727,46 @@ function mountLumicat(host, saved = {}) {
   window.addEventListener("message", onMsg);
 
   /* mode change */
-  function pickMode(m) {
+  let simplifyJob = 0;
+  async function pickMode(m) {
     stopTts();
+    const job = ++simplifyJob;
     state.mode = m;
     state.loading = true;
+    state.aiStatus = "";
     persist();
     render();
-    later(() => {
+
+    if (!PARAS.length) {
+      later(() => {
+        if (job !== simplifyJob) return;
+        state.res = simplifyAll(m);
+        state.aiUsed = false;
+        state.loading = false;
+        render();
+        sendCompare(true);
+      }, 300);
+      return;
+    }
+
+    try {
+      const next = await simplifyWithBackend(m, PARAS);
+      if (job !== simplifyJob) return;
+      state.res = next;
+      state.aiUsed = true;
+      state.aiStatus = "";
+    } catch (err) {
+      if (job !== simplifyJob) return;
       state.res = simplifyAll(m);
-      state.loading = false;
-      if (state.mode === m) {
+      state.aiUsed = false;
+      state.aiStatus = `Backend offline or error: ${err.message}`;
+    } finally {
+      if (job === simplifyJob) {
+        state.loading = false;
         render();
         sendCompare(true);
       }
-    }, 550);
+    }
   }
 
   /* eye rest */
@@ -769,7 +804,7 @@ function mountLumicat(host, saved = {}) {
       state.savedThemes = [...state.savedThemes, { id: to, name, ...c }];
     }
     endEdit();
-    state.theme = to; // the saved theme is now the one in use
+    state.theme = to;
     state.themeMsg = { t: "ok", s: id ? `Updated “${name}”.` : `Saved “${name}”.` };
     applyTheme();
     persist();
@@ -782,7 +817,6 @@ function mountLumicat(host, saved = {}) {
     const wasActive = state.theme === id;
     endEdit();
     if (wasActive) {
-      // the theme in use is gone: the page goes back to its own colours
       state.theme = DEFAULTS.theme;
       state.useTheme = false;
     }
@@ -792,7 +826,6 @@ function mountLumicat(host, saved = {}) {
     render();
   }
 
-  /* another open tab changed the saved themes: follow it, so one tab can never overwrite another's list */
   const onStore = (changes, area) => {
     if (area !== "local" || !changes[STORE_KEY]) return;
     const next = cleanSaved(changes[STORE_KEY].newValue?.savedThemes);
@@ -854,7 +887,7 @@ function mountLumicat(host, saved = {}) {
     if ((el = q("[data-speed]"))) {
       state.speed = Number(el.dataset.speed);
       persist();
-      if (state.tts === "playing" && cur) speak(cur.i, whereNow()); // carry on from the same word
+      if (state.tts === "playing" && cur) speak(cur.i, whereNow());
       return render();
     }
     if ((el = q("[data-tts]"))) {
@@ -867,7 +900,7 @@ function mountLumicat(host, saved = {}) {
           state.tts = "paused";
           updateTts();
         } else if (cur && cur.rate !== state.speed) {
-          speak(cur.i, whereNow()); // speed was changed while paused
+          speak(cur.i, whereNow());
         } else {
           if (cur) cur.t0 = performance.now();
           synth.resume();
@@ -885,23 +918,8 @@ function mountLumicat(host, saved = {}) {
       persist();
       return render();
     }
-    if ((el = q("[data-theme-act]"))) {
-      endEdit();
-      if (el.dataset.themeAct === "reset") {
-        // back to the page's own colours; the colours already made are kept
-        state.useTheme = false;
-      } else {
-        // a fresh theme to design: starting colours, ready to name and save
-        state.useTheme = true;
-        state.theme = "custom";
-        state.custom = { ...CUSTOM_SEED };
-      }
-      applyTheme();
-      persist();
-      return render();
-    }
     if ((el = q("[data-theme]"))) {
-      if (el.dataset.theme === "custom" && state.theme === "custom") return; // already on My colours: keep what is being edited
+      if (el.dataset.theme === "custom" && state.theme === "custom") return;
       endEdit();
       state.theme = el.dataset.theme;
       applyTheme();
@@ -909,7 +927,6 @@ function mountLumicat(host, saved = {}) {
       return render();
     }
     if (q("[data-theme-copy]")) {
-      // start from the colours of the theme in use, then change any of them
       const c = pick();
       endEdit();
       state.custom = { bg: c.bg, text: c.text, accent: c.accent };
@@ -933,7 +950,7 @@ function mountLumicat(host, saved = {}) {
     if (q("[data-theme-cancel]")) {
       const id = state.editId;
       endEdit();
-      if (id && state.savedThemes.some((x) => x.id === id)) state.theme = id; // back to the saved version
+      if (id && state.savedThemes.some((x) => x.id === id)) state.theme = id;
       applyTheme();
       persist();
       return render();
@@ -956,10 +973,16 @@ function mountLumicat(host, saved = {}) {
       return render();
     }
     if (q("[data-reset]")) {
-      Object.assign(state, DEFAULTS);
       endEdit();
+      if (state.useTheme) {
+        Object.assign(state, DEFAULTS);
+        applyType();
+      } else {
+        state.useTheme = true;
+        state.theme = "custom";
+        state.custom = { ...CUSTOM_SEED };
+      }
       applyTheme();
-      applyType();
       persist();
       return render();
     }
