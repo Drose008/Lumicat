@@ -28,7 +28,7 @@ app.add_middleware(
 
 MODE_PROMPTS = {
     1: "Rewrite each paragraph in plain, everyday English. Replace complex jargon with simple words while keeping the exact meaning.",
-    2: "Summarize each paragraph into short, clear bullet points. Do not include bullet symbols like '-' or '*' at the start of sentences; separate points with periods.",
+    2: "Summarize each paragraph into short, simple bullet points using plain, everyday words. Replace complex jargon with simple terms and keep each point short (under 12 words). Do not include bullet symbols like '-' or '*' at the start of sentences; separate points with periods.",
     3: "Explain each paragraph simply as if talking to a 5-year-old. Keep each explanation concise (1-2 short sentences) using very simple, everyday words.",
 }
 

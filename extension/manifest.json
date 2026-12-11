@@ -1,12 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Lumicat",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "A floating, draggable reading helper: simplify text, read aloud, and adjust appearance.",
   "permissions": [
     "activeTab",
     "scripting",
     "storage"
+  ],
+  "host_permissions": [
+    "https://lumicat-mu.vercel.app/*"
   ],
   "background": {
     "service_worker": "background.js"
