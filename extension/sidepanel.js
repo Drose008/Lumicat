@@ -52,8 +52,7 @@ const DEFAULTS = {
 const CUSTOM_SEED = { bg: "#FFF8E7", text: "#222222", accent: "#C2410C" };
 const THEME_MAX = 20;
 const NAME_MAX = 30;
-const BACKEND_URL = "https://lumicat.onrender.com/health";
-
+const BACKEND_URL = "https://lumicat-mu.vercel.app";
 /* ---------- what is remembered between sessions ---------- */
 const STORE_KEY = "lumicat-v2";
 const PERSISTED = ["name", "theme", "useTheme", "custom", "savedThemes"];

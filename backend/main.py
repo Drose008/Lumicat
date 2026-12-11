@@ -11,24 +11,24 @@ load_dotenv()
 
 api_key = os.getenv("GEMINI_API_KEY")
 if not api_key:
-    raise RuntimeError("GEMINI_API_KEY is missing in backend/.env")
+    raise RuntimeError("GEMINI_API_KEY is missing in environment variables")
 
 client = genai.Client(api_key=api_key)
 MODEL_ID = "gemini-3.5-flash-lite"
 
 app = FastAPI(title="Lumicat AI Backend")
 
-# Allow requests from Chrome/Firefox extension sidepanels
+# Allow requests and CORS preflight from Chrome/Firefox extension sidepanels
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["POST", "GET"],
+    allow_methods=["POST", "GET", "OPTIONS"],
     allow_headers=["*"],
 )
 
 MODE_PROMPTS = {
     1: "Rewrite each paragraph in plain, everyday English. Replace complex jargon with simple words while keeping the exact meaning.",
-    2: "Summarize each paragraph into 1 to 3 short, clear bullet points. Do not include bullet symbols like '-' or '*' at the start of sentences; separate points with periods.",
+    2: "Summarize each paragraph into short, clear bullet points. Do not include bullet symbols like '-' or '*' at the start of sentences; separate points with periods.",
     3: "Explain each paragraph as if explaining to a 5-year-old using simple, concrete words and short sentences.",
 }
 
@@ -36,6 +36,11 @@ MODE_PROMPTS = {
 class SimplifyRequest(BaseModel):
     mode: int
     paras: list[str]
+
+
+@app.get("/")
+def root():
+    return {"service": "Lumicat AI Backend", "status": "ok"}
 
 
 @app.get("/health")
@@ -63,7 +68,7 @@ def simplify_text(req: SimplifyRequest):
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                temperature=0.3,
+                thinking_config=types.ThinkingConfig(thinking_level="MINIMAL"),
             ),
         )
         parsed = json.loads(response.text)
