@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Lumicat PDF Reader</title>
+  <style>
+    body {
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 0 24px 80px;
+      font-family: system-ui, sans-serif;
+      font-size: 18px;
+      line-height: 1.65;
+    }
+    .page-divider {
+      margin: 32px 0 16px;
+      font-size: 12px;
+      opacity: 0.55;
+      border-bottom: 1px solid currentColor;
+    }
+  </style>
+</head>
+<body>
+  <article id="pdf-content">Loading PDF…</article>
+  <script type="module" src="pdf-reader.js"></script>
+  <!-- Include your page content script + sidepanel bootstrap so Lumicat opens automatically -->
+  <script src="content.js"></script>
+</body>
+</html>
