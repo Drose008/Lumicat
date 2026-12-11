@@ -276,6 +276,7 @@ function mountLumicat(host, saved = {}) {
     hover: true,
     scanned: false,
     pageStyle: true,
+    customStyling: true,
     block: true,
     ...DEFAULTS,
     ...saved,
@@ -512,7 +513,7 @@ function mountLumicat(host, saved = {}) {
         ${slider("lh", "Line spacing", 1.2, 2.4, 0.1, Number(state.lh).toFixed(1))}
         ${slider("ws", "Word spacing", 0, 0.6, 0.05, Number(state.ws).toFixed(2) + "em")}
       </section>
-      <button class="pill wide" data-reset>${state.useTheme ? "Reset to default" : "New Theme"}</button>`;
+      <button class="pill wide" data-reset>${state.customStyling ? "Reset to default" : "New Theme"}</button>`;
   }
   const slider = (k, label, min, max, step, shown) =>
     `<div class="slider"><div class="row"><label class="h3" for="r-${k}">${label}</label><span data-val="${k}">${shown}</span></div><input id="r-${k}" type="range" data-range="${k}" min="${min}" max="${max}" step="${step}" value="${state[k]}" /></div>`;
@@ -689,7 +690,7 @@ function mountLumicat(host, saved = {}) {
   }
   function pushStyle() {
     sendCompare(false);
-    if (!state.pageStyle) return ask({ type: "style", off: true });
+    if (!state.pageStyle || !state.customStyling) return ask({ type: "style", off: true });
     const t = state.useTheme ? pick() : null;
     ask({ type: "style", fontsUrl: FONTS_URL, font: FONT_STACK[state.font] || FONT_STACK[DEFAULTS.font], size: state.size, lh: state.lh, ws: state.ws, ...(t ? { bg: t.bg, text: t.text, accent: t.accent } : {}) });
   }
@@ -789,6 +790,7 @@ function mountLumicat(host, saved = {}) {
       state.savedThemes = [...state.savedThemes, { id: to, name, ...c }];
     }
     endEdit();
+    state.customStyling = true;
     state.theme = to;
     state.themeMsg = { t: "ok", s: id ? `Updated “${name}”.` : `Saved “${name}”.` };
     applyTheme();
@@ -897,6 +899,7 @@ function mountLumicat(host, saved = {}) {
       return;
     }
     if ((el = q("[data-tmode]"))) {
+      state.customStyling = true;
       state.useTheme = el.dataset.tmode === "custom";
       endEdit();
       applyTheme();
@@ -904,6 +907,7 @@ function mountLumicat(host, saved = {}) {
       return render();
     }
     if ((el = q("[data-theme]"))) {
+      state.customStyling = true;
       if (el.dataset.theme === "custom" && state.theme === "custom") return;
       endEdit();
       state.theme = el.dataset.theme;
@@ -914,6 +918,7 @@ function mountLumicat(host, saved = {}) {
     if (q("[data-theme-copy]")) {
       const c = pick();
       endEdit();
+      state.customStyling = true;
       state.custom = { bg: c.bg, text: c.text, accent: c.accent };
       state.theme = "custom";
       applyTheme();
@@ -924,6 +929,7 @@ function mountLumicat(host, saved = {}) {
       const th = state.savedThemes.find((x) => x.id === el.dataset.themeEdit);
       if (!th) return;
       endEdit();
+      state.customStyling = true;
       state.custom = { bg: th.bg, text: th.text, accent: th.accent };
       state.theme = "custom";
       state.editId = th.id;
@@ -959,15 +965,20 @@ function mountLumicat(host, saved = {}) {
     }
     if (q("[data-reset]")) {
       endEdit();
-      if (state.useTheme) {
+      if (state.customStyling) {
+        state.customStyling = false;
         Object.assign(state, DEFAULTS);
         applyType();
+        applyTheme();
+        ask({ type: "style", off: true });
       } else {
+        state.customStyling = true;
         state.useTheme = true;
         state.theme = "custom";
         state.custom = { ...CUSTOM_SEED };
+        applyType();
+        applyTheme();
       }
-      applyTheme();
       persist();
       return render();
     }
@@ -1001,11 +1012,13 @@ function mountLumicat(host, saved = {}) {
     } else if (t.matches("[data-tname]")) {
       state.draftName = t.value;
     } else if (t.matches("[data-font]")) {
+      state.customStyling = true;
       state.font = t.value;
       t.style.fontFamily = FONT_STACK[t.value];
       applyType();
       persist();
     } else if (t.matches("[data-range]")) {
+      state.customStyling = true;
       const k = t.dataset.range;
       state[k] = Number(t.value);
       const shown = k === "size" ? state.size + "px" : k === "lh" ? state.lh.toFixed(1) : state.ws.toFixed(2) + "em";
@@ -1013,6 +1026,7 @@ function mountLumicat(host, saved = {}) {
       applyType();
       persist();
     } else if (t.matches("[data-color]")) {
+      state.customStyling = true;
       state.custom[t.dataset.color] = t.value;
       applyTheme();
       persist();
