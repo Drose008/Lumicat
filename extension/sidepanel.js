@@ -169,7 +169,6 @@ function splitS(t) {
   return out.filter(Boolean);
 }
 
-const STOP = new Set(("which their there these those where while about would could should because between through that this with from have been were they them what when also into than then other some such more most only over each many much just like will your being does done make made very").split(" "));
 function simplify(mode, text = SAMPLE) {
   return { sentences: splitS(text), bullets: false };
 }
@@ -211,12 +210,6 @@ function grade(sentences) {
   if (!w.length) return 0;
   const syl = w.reduce((n, x) => n + syllables(x), 0);
   return Math.max(0, 0.39 * (w.length / sentences.length) + 11.8 * (syl / w.length) - 15.59);
-}
-function accuracy(orig, res) {
-  const key = [...new Set(words(orig.toLowerCase()).map((x) => x.replace(/[^a-z]/g, "")).filter((x) => x.length > 4 && !STOP.has(x)))];
-  const hay = res.toLowerCase();
-  const hit = key.filter((k) => hay.includes(k.slice(0, 5))).length;
-  return key.length ? Math.round((hit / key.length) * 100) : 0;
 }
 
 /* ---------- icons ---------- */
@@ -425,7 +418,6 @@ function mountLumicat(host, saved = {}) {
   function simplifyView() {
     const before = grade(orig.sentences);
     const after = grade(state.res.sentences);
-    const acc = accuracy(SAMPLE, state.res.sentences.join(" "));
     const dim = state.loading ? " pulse" : "";
     const aiNotice = state.aiStatus ? `<p class="note" role="status">${esc(state.aiStatus)}</p>` : "";
     return `
@@ -438,12 +430,6 @@ function mountLumicat(host, saved = {}) {
       ${aiNotice}
       ${pageStatus()}
       <button class="link" data-original>Show original page</button>
-      <section class="card${dim}">
-        <div class="label">AI accuracy score</div>
-        <div class="score">${acc}%</div>
-        <div class="bar" role="progressbar" aria-valuenow="${acc}" aria-valuemin="0" aria-valuemax="100"><div style="width:${acc}%"></div></div>
-        <p class="note">${state.aiUsed ? "Share of key ideas from the original preserved by Gemini." : "Share of key ideas from the original that still appear."}</p>
-      </section>
       <section class="card${dim}">
         <div class="label">Flesch-Kincaid grade level</div>
         <div class="grades"><span class="muted">${before.toFixed(1)}</span><span class="arrow">→</span><span class="acc">${after.toFixed(1)}</span></div>
