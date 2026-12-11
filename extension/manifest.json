@@ -6,7 +6,8 @@
   "permissions": [
     "activeTab",
     "scripting",
-    "storage"
+    "storage",
+    "tabs"
   ],
   "host_permissions": [
     "https://lumicat-mu.vercel.app/*"
@@ -33,6 +34,9 @@
     {
       "resources": [
         "sidepanel.html",
+        "pdf-reader.html",
+        "pdf-reader.js",
+        "lib/*",
         "fonts/*"
       ],
       "matches": [
