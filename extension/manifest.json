@@ -3,6 +3,12 @@
   "name": "Lumicat",
   "version": "1.5.0",
   "description": "A floating, draggable reading helper: simplify text, read aloud, and adjust appearance.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "lumicat@extension.local",
+      "strict_min_version": "109.0"
+    }
+  },
   "permissions": [
     "activeTab",
     "scripting",
@@ -13,7 +19,10 @@
     "https://lumicat-mu.vercel.app/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
   },
   "action": {
     "default_title": "Toggle Lumicat",

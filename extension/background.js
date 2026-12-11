@@ -1,7 +1,8 @@
 const api = globalThis.browser ?? globalThis.chrome;
+const actionApi = api.action ?? api.browserAction;
 
-api.action.onClicked.addListener(async (tab) => {
-  if (!tab.id) return;
+actionApi.onClicked.addListener(async (tab) => {
+  if (!tab || !tab.id) return;
 
   const url = tab.url || "";
   const title = tab.title || "";
@@ -13,12 +14,16 @@ api.action.onClicked.addListener(async (tab) => {
 
   if (isPdf && url) {
     const targetUrl = `${readerBase}?file=${encodeURIComponent(url)}`;
-    await api.tabs.update(tab.id, { url: targetUrl });
+    try {
+      await api.tabs.update(tab.id, { url: targetUrl });
+    } catch {}
     return;
   }
 
-  api.scripting.executeScript({
-    target: { tabId: tab.id },
-    files: ["content.js"],
-  }).catch(() => {});
+  try {
+    await api.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ["content.js"],
+    });
+  } catch {}
 });

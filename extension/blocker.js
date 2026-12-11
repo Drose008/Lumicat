@@ -1,4 +1,6 @@
 (() => {
+  if (document.contentType === "application/pdf") return;
+
   const api = globalThis.browser ?? globalThis.chrome;
   const KEY = "lumicat-block";
   let on = true;
@@ -73,8 +75,8 @@
   }
 
   try {
-    api.storage.local.get(KEY).then((r) => {
-      on = r[KEY] !== false;
+    Promise.resolve(api.storage.local.get(KEY)).then((r) => {
+      on = r?.[KEY] !== false;
       document.documentElement.dataset.crBlock = on ? "1" : "0";
       start();
     }).catch(() => start());
