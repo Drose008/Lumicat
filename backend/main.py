@@ -29,7 +29,7 @@ app.add_middleware(
 MODE_PROMPTS = {
     1: "Rewrite each paragraph in plain, everyday English. Replace complex jargon with simple words while keeping the exact meaning.",
     2: "Summarize each paragraph into short, clear bullet points. Do not include bullet symbols like '-' or '*' at the start of sentences; separate points with periods.",
-    3: "Explain each paragraph as if explaining to a 5-year-old using simple, concrete words and short sentences.",
+    3: "Explain each paragraph simply as if talking to a 5-year-old. Keep each explanation concise (1-2 short sentences) using very simple, everyday words.",
 }
 
 
@@ -68,6 +68,7 @@ def simplify_text(req: SimplifyRequest):
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
+                max_output_tokens=4096,
                 thinking_config=types.ThinkingConfig(thinking_level="MINIMAL"),
             ),
         )
